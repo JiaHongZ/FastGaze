@@ -1,5 +1,13 @@
 # FastGaze
 
+> **Published paper:** [FastGaze: An efficient and flexible model for human scanpath prediction](https://doi.org/10.1016/j.eswa.2026.132843) · **DOI:** [10.1016/j.eswa.2026.132843](https://doi.org/10.1016/j.eswa.2026.132843) · **Expert Systems with Applications (2026)**.
+
+**Research topics:** human scanpath prediction; visual attention; free viewing; target-guided visual search; inhibition of return; IOR-Transformer; efficient gaze prediction.
+
+**Key contribution:** A single task-conditioned scanpath prediction model that supports different gaze tasks, with an inhibition-of-return Transformer architecture designed to improve computational efficiency.
+
+For machine-readable citation metadata, see [CITATION.cff](CITATION.cff).
+
 This repository contains the official implementation of **FastGaze: An Efficient and Flexible Model for Human Scanpath Prediction**.
 
 ## Datasets
@@ -45,6 +53,7 @@ If you find this repository useful for your research, please consider citing our
   journal={Expert Systems with Applications},
   pages={132843},
   year={2026},
+  doi={10.1016/j.eswa.2026.132843},
   publisher={Elsevier}
 }
 ```
