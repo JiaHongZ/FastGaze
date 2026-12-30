@@ -18,7 +18,7 @@ import pickle
 
 from models import VS
 from fastgaze import fastgaze
-from utils import load_checkpoint, seed_everything, fixations2seq, get_args_parser_train, save_model_train
+from utils import seed_everything, fixations2seq, get_args_parser_train, save_model_train
 from dataset import fixation_dataset, COCOSearch18Collator
 
 torch.autograd.set_detect_anomaly(True)
@@ -253,14 +253,13 @@ def main(args):
 
     start_epoch = 1
     if retraining:
-        checkpoint = load_checkpoint(last_checkpoint, device)
+        checkpoint = torch.load(last_checkpoint, map_location=device)
         model.load_state_dict(checkpoint['model'])
-        if 'epoch' in checkpoint:
-            SlowOpt.load_state_dict(checkpoint['optim_slow'])
-            MidOpt.load_state_dict(checkpoint['optim_mid'])
-            FastOpt.load_state_dict(checkpoint['optim_fast'])
-            start_epoch = checkpoint['epoch'] + 1
-            print("Retraining from", start_epoch)
+        SlowOpt.load_state_dict(checkpoint['optim_slow'])
+        MidOpt.load_state_dict(checkpoint['optim_mid'])
+        FastOpt.load_state_dict(checkpoint['optim_fast'])
+        start_epoch = checkpoint['epoch'] + 1
+        print("Retraining from", start_epoch)
     for epoch in range(start_epoch, args.epochs+1):
         start_time = timer()
         train_token_loss, train_reg_loss, train_t_loss, SlowOpt, MidOpt, FastOpt, model_dir, model_name = train(epoch = epoch, args = args, model = model, SlowOpt = SlowOpt, FastOpt = FastOpt, MidOpt = MidOpt, loss_fn_token = loss_fn_token, loss_fn_y = loss_fn_y, loss_fn_x = loss_fn_x, loss_fn_t = loss_fn_t, train_dataloader = train_dataloader, model_dir = model_dir, model_name = model_name, device = device)

@@ -97,21 +97,8 @@ def get_args_parser_train():
     
 
     
-def load_checkpoint(path, device):
-    state = torch.load(path, map_location=device)
-    if isinstance(state, tuple) and len(state) == 1:
-        state = state[0]
-    return state if 'model' in state else {'model': state}
-
-
 def save_model_train(epoch, args, model, SlowOpt, MidOpt, FastOpt, model_dir, model_name):
-    state = {
-        'model': model.module.state_dict() if hasattr(model, "module") else model.state_dict(),
-        'epoch': epoch,
-        'optim_slow': SlowOpt.state_dict(),
-        'optim_mid': MidOpt.state_dict(),
-        'optim_fast': FastOpt.state_dict(),
-    }
+    state = model.module.state_dict() if hasattr(model, "module") else model.state_dict(),
     torch.save(state, join(model_dir, model_name+'_'+str(epoch)+'.pkg'))
     
     

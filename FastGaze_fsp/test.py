@@ -17,7 +17,7 @@ import pickle
 from metrics_tp import *
 from models import VS
 from fastgaze import fastgaze
-from utils import load_checkpoint, seed_everything, fixations2seq, get_args_parser_test, save_model_train
+from utils import seed_everything, fixations2seq, get_args_parser_test, save_model_train
 from dataset import fixation_dataset, COCOSearch18Collator
 
 torch.autograd.set_detect_anomaly(True)
@@ -359,7 +359,7 @@ def main(args):
     model = fastgaze(vs, spatial_dim = (args.im_h, args.im_w), max_len = args.max_len, device = device).to(device)
     
     trained_model = args.trained_model
-    model.load_state_dict(load_checkpoint(trained_model, device)['model'])
+    model.load_state_dict(torch.load(trained_model, map_location=device))
     model.eval()
     
     args.zerogaze = False
@@ -370,7 +370,6 @@ def main(args):
     output_str2 = f"Epoch: {epoch}, TP: seq_score: {seq_score:.3f}, seq_score_t: {seq_score_t:.3f}, sem_seq_score: {sem_seq_score:.3f}, sem_seq_score_t: {sem_seq_score_t:.3f}, ed: {ed:.3f}, ed_t: {ed_t:.3f}, sem_ed: {sem_ed:.3f}, sem_ed_t: {sem_ed_t:.3f}\n"
     print(output_str2)
     
-    seq_score,seq_score_t, sem_seq_score, sem_seq_score_t, ed, ed_t, sem_ed, sem_ed_t = test_TA(args,model)
     output_str2 = f"Epoch: {epoch}, TA: seq_score: {seq_score:.3f}, seq_score_t: {seq_score_t:.3f}, sem_seq_score: {sem_seq_score:.3f}, sem_seq_score_t: {sem_seq_score_t:.3f}, ed: {ed:.3f}, ed_t: {ed_t:.3f}, sem_ed: {sem_ed:.3f}, sem_ed_t: {sem_ed_t:.3f}\n"
     print(output_str2)
     

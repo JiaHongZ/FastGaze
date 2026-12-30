@@ -16,7 +16,7 @@ import torch
 
 from models import VS
 from fastgaze import fastgaze
-from utils import load_checkpoint, seed_everything, get_args_parser_test
+from utils import seed_everything, get_args_parser_test
 from metrics import *
 from tqdm import tqdm
 import warnings
@@ -60,7 +60,7 @@ def test(args):
     model = fastgaze(transformer=vs, spatial_dim=(args.im_h, args.im_w), max_len=args.max_len,
                        device=device).to(device)
     print(model)
-    model.load_state_dict(load_checkpoint(model_path, device)['model'])
+    model.load_state_dict(torch.load(model_path, map_location=device))
     model.eval()
     dataset_root = args.dataset_dir
     img_ftrs_dir = args.img_ftrs_dir

@@ -6,7 +6,7 @@ import torch
 
 from models import VS
 from fastgaze import fastgaze
-from utils import load_checkpoint, seed_everything, get_args_parser_test
+from utils import seed_everything, get_args_parser_test
 from metrics import *
 from tqdm import tqdm
 import warnings
@@ -46,7 +46,7 @@ def test(args):
     device = torch.device('cuda:{}'.format(args.cuda))
     vs = VS(num_encoder_layers=args.num_encoder, nhead = args.nhead, d_model = args.hidden_dim, num_decoder_layers=args.num_decoder, dim_feedforward = args.hidden_dim, img_hidden_dim = args.img_hidden_dim, lm_dmodel = args.lm_hidden_dim, device = device, img_ior=args.img_ior, img_mask=args.img_mask, sc_mask=args.sc_mask, txt_mask=args.txt_mask, sc_ior=args.sc_ior,  txt_ior=args.txt_ior, max_len = args.max_len).to(device)
     model = fastgaze(vs, spatial_dim = (args.im_h, args.im_w), max_len = args.max_len, device = device).to(device)
-    model.load_state_dict(load_checkpoint(trained_model, device)['model'])
+    model.load_state_dict(torch.load(trained_model, map_location=device))
     model.eval()
     dataset_root = args.dataset_dir
     img_ftrs_dir = args.img_ftrs_dir

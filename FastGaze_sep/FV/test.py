@@ -17,7 +17,7 @@ import pickle
 from metrics import compute_NSS, compute_cAUC, compute_mm
 from models import VS
 from fastgaze import fastgaze
-from utils import load_checkpoint, seed_everything, fixations2seq, get_args_parser_test, save_model_train
+from utils import seed_everything, fixations2seq, get_args_parser_test, save_model_train
 from dataset import fixation_dataset, COCOSearch18Collator
 from scipy.ndimage import gaussian_filter
 
@@ -406,7 +406,7 @@ def main(args):
     model = fastgaze(vs, spatial_dim = (args.im_h, args.im_w), max_len = args.max_len, device = device).to(device)
     
     trained_model = args.trained_model
-    model.load_state_dict(load_checkpoint(trained_model, device)['model'])
+    model.load_state_dict(torch.load(trained_model, map_location=device))
     model.eval()
     
     args.zerogaze = False
