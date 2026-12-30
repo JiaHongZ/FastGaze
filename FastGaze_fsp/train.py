@@ -645,11 +645,6 @@ def main(args):
     for epoch in range(start_epoch, args.epochs+1):
         start_time = timer()
         
-        if epoch == 190: # 最后10轮加载之前最好的
-            last_checkpoint = join(model_dir, model_name+'_'+str(best_epo)+'.pkg')
-            checkpoint = torch.load(last_checkpoint, map_location=device)
-            model.load_state_dict(checkpoint['model'])
-        
         train_token_loss, train_reg_loss, train_t_loss, task_loss, SlowOpt, MidOpt, FastOpt, model_dir, model_name = train(epoch = epoch, args = args, model = model, SlowOpt = SlowOpt, FastOpt = FastOpt, MidOpt = MidOpt, loss_fn_token = loss_fn_token, loss_task_token = loss_task_token, loss_fn_y = loss_fn_y, loss_fn_x = loss_fn_x, loss_fn_t = loss_fn_t, train_dataloader = train_dataloader, model_dir = model_dir, model_name = model_name, device = device)
         end_time = timer()
         
