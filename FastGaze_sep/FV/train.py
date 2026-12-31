@@ -453,8 +453,7 @@ def main(args):
         checkpoint = torch.load(last_checkpoint, map_location=device)
         model.load_state_dict(checkpoint['model'])
         
-    best_epo = 1
-    best_seq = 0
+    best_val_loss = float("inf")
     for epoch in range(start_epoch, args.epochs+1):
         start_time = timer()
             
@@ -462,27 +461,17 @@ def main(args):
         end_time = timer()
         
         valid_token_loss, valid_reg_loss, valid_t_loss = evaluate(model = model, loss_fn_token = loss_fn_token, loss_fn_y = loss_fn_y, loss_fn_x = loss_fn_x, loss_fn_t=loss_fn_t, valid_dataloader = valid_dataloader, device = device)
-        
-        args.zerogaze = False
-        args.num_samples = 10
-        seq_score, sem_seq_score, ed, sem_ed = test(args,model)
-        
-        output_str = f"Epoch: {epoch}, Train token loss: {train_token_loss:.3f}, Train reg loss: {train_reg_loss:.3f}, Train T loss: {train_t_loss:.3f}, Val token loss: {valid_token_loss:.3f},  Val reg loss: {valid_reg_loss:.3f}, Valid T loss: {valid_t_loss:.3f}, "f"Epoch time = {(end_time - start_time):.3f}s, Saved to {model_dir+'/'+model_name}\n"
-        output_str2 = f"Epoch: {epoch}, best_epo: {best_epo}, bestss: {best_seq:.3f}, seq_score: {seq_score:.3f}, sem_seq_score: {sem_seq_score:.3f}, ed: {ed:.3f}, sem_ed: {sem_ed:.3f}\n"
-        
-        if seq_score >= best_seq:
-            best_seq = seq_score
-            best_epo = epoch
-            
-        if seq_score >= 0.35:
+        val_loss = valid_token_loss + valid_reg_loss + valid_t_loss
+        output_str = f"Epoch: {epoch}, Train token loss: {train_token_loss:.3f}, Train reg loss: {train_reg_loss:.3f}, Train T loss: {train_t_loss:.3f}, Val token loss: {valid_token_loss:.3f},  Val reg loss: {valid_reg_loss:.3f}, Valid T loss: {valid_t_loss:.3f}, "f"Epoch time = {(end_time - start_time):.3f}s, Val loss: {val_loss:.6f}"
+        if val_loss < best_val_loss:
             save_model_train(epoch, args, model, SlowOpt, MidOpt, FastOpt, model_dir, model_name)
-        # print(output_str)
+            best_val_loss = val_loss
+            output_str += f", Saved to {model_dir}/{model_name}_{epoch}.pkg"
+
         with open(logfile, "a") as myfile:
-            myfile.write(output_str)
-            myfile.write(output_str2)
-            myfile.close()
-    
-    
+            myfile.write(output_str + "\n")
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser('Gazeformer Train', parents=[get_args_parser_train()])
     args = parser.parse_args()

@@ -610,7 +610,7 @@ def main(args):
 
     collate_fn = COCOSearch18Collator(embedding_dict, args.max_len, args.im_h, args.im_w, args.patch_size)
     train_dataloader = DataLoader(train_dataset, batch_size = args.batch_size, num_workers=4, collate_fn = collate_fn, sampler=train_dataset.get_sampler())
-    # valid_dataloader = DataLoader(valid_dataset, batch_size = args.batch_size, shuffle=False, num_workers=4, collate_fn = collate_fn)
+    valid_dataloader = DataLoader(valid_dataset, batch_size = args.batch_size, shuffle=False, num_workers=4, collate_fn = collate_fn)
 
     vs = VS(num_encoder_layers=args.num_encoder, nhead = args.nhead, d_model = args.hidden_dim,
     num_decoder_layers=args.num_decoder, encoder_dropout = args.encoder_dropout, decoder_dropout = args.decoder_dropout, dim_feedforward = args.hidden_dim, 
@@ -625,6 +625,7 @@ def main(args):
     loss_fn_t = nn.L1Loss(reduction='none')
     #Disjoint optimization
     head_params = list(model.vs.lip.parameters()) + list(model.token_predictor.parameters())
+    head_params += list(model.task_embedding.parameters()) + list(model.task_predictor.parameters())
     SlowOpt = torch.optim.AdamW(head_params, lr=args.head_lr, betas=(0.9, 0.98), eps=1e-9, weight_decay=1e-4)
     belly_params = list(model.fef.generator_t_mu.parameters()) + list(model.fef.generator_t_logvar.parameters())
     MidOpt = torch.optim.AdamW(belly_params, lr=args.belly_lr, betas=(0.9, 0.98), eps=1e-9, weight_decay=1e-4)
@@ -640,57 +641,25 @@ def main(args):
         FastOpt.load_state_dict(checkpoint['optim_fast'])
         start_epoch = checkpoint['epoch'] + 1
         print("Retraining from", start_epoch)
-    best_epo = 1
-    best_seq = 0
+    best_val_loss = float("inf")
     for epoch in range(start_epoch, args.epochs+1):
         start_time = timer()
         
         train_token_loss, train_reg_loss, train_t_loss, task_loss, SlowOpt, MidOpt, FastOpt, model_dir, model_name = train(epoch = epoch, args = args, model = model, SlowOpt = SlowOpt, FastOpt = FastOpt, MidOpt = MidOpt, loss_fn_token = loss_fn_token, loss_task_token = loss_task_token, loss_fn_y = loss_fn_y, loss_fn_x = loss_fn_x, loss_fn_t = loss_fn_t, train_dataloader = train_dataloader, model_dir = model_dir, model_name = model_name, device = device)
         end_time = timer()
         
-        # valid_token_loss, valid_reg_loss, valid_t_loss = evaluate(model = model, loss_fn_token = loss_fn_token, loss_fn_y = loss_fn_y, loss_fn_x = loss_fn_x, loss_fn_t=loss_fn_t, valid_dataloader = valid_dataloader, device = device)
-        
-        args.zerogaze = False
-        args.num_samples = 10
-        # output_str = f"Epoch: {epoch}, Train task loss: {task_loss:.3f}, Train token loss: {train_token_loss:.3f}, Train reg loss: {train_reg_loss:.3f}, Train T loss: {train_t_loss:.3f}, Val token loss: {valid_token_loss:.3f},  Val reg loss: {valid_reg_loss:.3f}, Valid T loss: {valid_t_loss:.3f}, "f"Epoch time = {(end_time - start_time):.3f}s, Saved to {model_dir+'/'+model_name}\n"        
-        output_str = f"Epoch: {epoch}, Train task loss: {task_loss:.3f}, Train token loss: {train_token_loss:.3f}, Train reg loss: {train_reg_loss:.3f}, Train T loss: {train_t_loss:.3f}, "f"Epoch time = {(end_time - start_time):.3f}s, Saved to {model_dir+'/'+model_name}\n"        
-        with open(logfile, "a") as myfile:
-            myfile.write(output_str)
-        
-        seq_score = test_TP_simple(args,model)
-        
-        output_str2 = f"Epoch: {epoch}, best_epo: {best_epo}, bestss: {best_seq:.3f}, TP: seq_score: {seq_score:.3f},\n"
-        with open(logfile, "a") as myfile:
-            myfile.write(output_str2)
-            myfile.close()
-            
-        if seq_score >= best_seq:
-            best_seq = seq_score
-            best_epo = epoch            
-        if seq_score >= 0.490:
-            seq_score,seq_score_t, sem_seq_score, sem_seq_score_t, ed, ed_t, sem_ed, sem_ed_t = test_TP(args,model)
-            output_str2 = f"Epoch: {epoch}, TP: seq_score: {seq_score:.3f}, seq_score_t: {seq_score_t:.3f}, sem_seq_score: {sem_seq_score:.3f}, sem_seq_score_t: {sem_seq_score_t:.3f}, ed: {ed:.3f}, ed_t: {ed_t:.3f}, sem_ed: {sem_ed:.3f}, sem_ed_t: {sem_ed_t:.3f}\n"
-            with open(logfile, "a") as myfile:
-                myfile.write(output_str2)
-                myfile.close()
+        valid_token_loss, valid_reg_loss, valid_t_loss = evaluate(model = model, loss_fn_token = loss_fn_token, loss_fn_y = loss_fn_y, loss_fn_x = loss_fn_x, loss_fn_t=loss_fn_t, valid_dataloader = valid_dataloader, device = device)
+        val_loss = valid_token_loss + valid_reg_loss + valid_t_loss
+        output_str = f"Epoch: {epoch}, Train task loss: {task_loss:.3f}, Train token loss: {train_token_loss:.3f}, Train reg loss: {train_reg_loss:.3f}, Train T loss: {train_t_loss:.3f}, Val token loss: {valid_token_loss:.3f},  Val reg loss: {valid_reg_loss:.3f}, Valid T loss: {valid_t_loss:.3f}, "f"Epoch time = {(end_time - start_time):.3f}s, Val loss: {val_loss:.6f}"
+        if val_loss < best_val_loss:
             save_model_train(epoch, args, model, SlowOpt, MidOpt, FastOpt, model_dir, model_name)
-        
-            seq_score,seq_score_t, sem_seq_score, sem_seq_score_t, ed, ed_t, sem_ed, sem_ed_t = test_TA(args,model)
-            output_str2 = f"Epoch: {epoch}, TA: seq_score: {seq_score:.3f}, seq_score_t: {seq_score_t:.3f}, sem_seq_score: {sem_seq_score:.3f}, sem_seq_score_t: {sem_seq_score_t:.3f}, ed: {ed:.3f}, ed_t: {ed_t:.3f}, sem_ed: {sem_ed:.3f}, sem_ed_t: {sem_ed_t:.3f}\n"
-            with open(logfile, "a") as myfile:
-                myfile.write(output_str2)
-                
-            seq_score, sem_seq_score, ed, sem_ed = test_FV(args,model)
-            output_str2 = f"Epoch: {epoch}, FV: seq_score: {seq_score:.3f}, sem_seq_score: {sem_seq_score:.3f}, ed: {ed:.3f}, sem_ed: {sem_ed:.3f}\n"
-        
-        with open(logfile, "a") as myfile:
-            myfile.write(output_str2)
-            myfile.close()
-            
+            best_val_loss = val_loss
+            output_str += f", Saved to {model_dir}/{model_name}_{epoch}.pkg"
 
-        # print(output_str)
-    
-    
+        with open(logfile, "a") as myfile:
+            myfile.write(output_str + "\n")
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser('FastGaze Train', parents=[get_args_parser_train()])
     args = parser.parse_args()
